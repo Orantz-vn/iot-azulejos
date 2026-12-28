@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "source": {
+    "kind": "camera",
+    "index": 0
+  },
+  "roi_config": "roi-camera.json",
+  "episodes": {
+    "defect_predictions": 3,
+    "good_predictions": 3,
+    "minimum_confidence": 0.8
+  }
+}

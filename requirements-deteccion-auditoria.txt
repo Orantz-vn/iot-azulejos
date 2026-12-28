@@ -1,0 +1,3 @@
+# Auditoría estructural y tests: únicamente biblioteca estándar de Python >=3.10.
+# Sin instalaciones pip. NO es un manifiesto de entrenamiento/exportación.
+# Pila detector nativa Windows BLOQUEADA: consultar informe de viabilidad.

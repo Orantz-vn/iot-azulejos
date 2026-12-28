@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "estado": "DEMO_NO_VALIDADO",
+  "modelo": "clasificador_azulejos.tflite",
+  "sha256": "0d0ad60d81dfd61b23a809dc625b6ac2d5a49d265509dd6e3799148efc559f2e",
+  "entrada": {
+    "forma": [
+      1,
+      224,
+      224,
+      3
+    ],
+    "tipo": "float32",
+    "canales": "RGB",
+    "rango": [
+      0.0,
+      255.0
+    ],
+    "normalizacion": "incluida en el modelo (MobileNetV3 include_preprocessing)",
+    "preprocesado": "ROI que encuadre un único azulejo con ~5% de margen; letterbox a 224x224 conservando proporción, centrado, relleno RGB [114, 114, 114]"
+  },
+  "salida": {
+    "forma": [
+      1,
+      2
+    ],
+    "tipo": "float32",
+    "clases": [
+      "bueno",
+      "defectuoso"
+    ],
+    "activacion": "softmax"
+  },
+  "dataset": {
+    "ruta": "data/depuracion_revision_humana_20261103/dataset",
+    "manifiesto_sha256": "a05c5bf0381167fa245e0c8d2683a7148a21856d87e02e20974fe7d8aa9946ad"
+  },
+  "validacion": {
+    "total": 147,
+    "accuracy": 0.9251700680272109,
+    "matriz_confusion_filas_real_columnas_predicho": [
+      [
+        132,
+        11
+      ],
+      [
+        0,
+        4
+      ]
+    ],
+    "falsas_alarmas_bueno_predicho_defectuoso": 11,
+    "falsos_negativos_defectuoso_predicho_bueno": 0
+  },
+  "limitaciones": "Validación exploratoria sin prueba independiente; muy pocos defectuosos de vídeo. No usar para operar la línea ni como aviso real."
+}
