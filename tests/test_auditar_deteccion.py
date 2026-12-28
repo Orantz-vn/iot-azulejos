@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from src.deteccion.auditar_dataset import auditar
+from entrenamiento.deteccion.auditar_dataset import auditar
 
 
 class AuditoriaTest(unittest.TestCase):

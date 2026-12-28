@@ -10,12 +10,12 @@ from unittest.mock import patch
 import cv2
 import numpy as np
 
-from src.dataset.anotaciones import validar_anotacion, diagnosticar, rechazar_clasificacion
-from src.dataset.mascaras_sam import crear_objeto, mascara_objeto
-from src.dataset.preparar_revision_deteccion import preparar, cargar_sesion
-from src.dataset.etiquetar_revision import EtiquetadorRevision
-from src.dataset.etiquetar_sam import ALTO_CABECERA
-from src.deteccion.auditar_anotaciones import auditar
+from entrenamiento.dataset.anotaciones import validar_anotacion, diagnosticar, rechazar_clasificacion
+from entrenamiento.dataset.mascaras_sam import crear_objeto, mascara_objeto
+from entrenamiento.dataset.preparar_revision_deteccion import preparar, cargar_sesion
+from entrenamiento.dataset.etiquetar_revision import EtiquetadorRevision
+from entrenamiento.dataset.etiquetar_sam import ALTO_CABECERA
+from entrenamiento.deteccion.auditar_anotaciones import auditar
 
 
 class RevisionDeteccion(unittest.TestCase):
@@ -186,12 +186,12 @@ class RevisionDeteccion(unittest.TestCase):
         self.crear()
         with self.assertRaisesRegex(ValueError, "incompatible"):
             rechazar_clasificacion(self.sesion)
-        from src.dataset.preparar_dataset_sam import leer_objetos
+        from entrenamiento.dataset.preparar_dataset_sam import leer_objetos
         with self.assertRaisesRegex(ValueError, "incompatible"):
             leer_objetos(self.sesion / "anotaciones", self.frames, {})
-        from src.dataset.preparar_dataset_mixto import preparar as mixto
-        from src.dataset.repartir_dataset_explicito import _leer_y_validar
-        from src.dataset.entrenar_clasificador import cargar_manifiesto, cargar_anotaciones
+        from entrenamiento.dataset.preparar_dataset_mixto import preparar as mixto
+        from entrenamiento.dataset.repartir_dataset_explicito import _leer_y_validar
+        from entrenamiento.dataset.entrenar_clasificador import cargar_manifiesto, cargar_anotaciones
         destino = self.base / "nunca"
         with self.assertRaisesRegex(ValueError, "incompatible"):
             mixto(self.base / "ausente.json", self.sesion / "anotaciones",
@@ -228,7 +228,7 @@ class RevisionDeteccion(unittest.TestCase):
         with patch.object(cv2, "imshow") as mostrar:
             e.dibujar()
             self.assertTrue(mostrar.called)
-        from src.dataset.etiquetar_sam import COLORES
+        from entrenamiento.dataset.etiquetar_sam import COLORES
         self.assertEqual(len(set(COLORES[None])), 1)
 
     def test_empezar_edicion_invalida_exhaustividad_guardada(self):
@@ -290,7 +290,7 @@ class RevisionDeteccion(unittest.TestCase):
         self.assertFalse(json.loads(e.ruta_json().read_text())["exhaustividad_confirmada"])
 
     def test_manifiesto_csv_v3_sin_marca_tambien_se_rechaza(self):
-        from src.dataset.entrenar_clasificador import cargar_manifiesto
+        from entrenamiento.dataset.entrenar_clasificador import cargar_manifiesto
         csv_path = self.base / "manifiesto.csv"
         with csv_path.open("w", newline="") as f:
             w = csv.DictWriter(f, fieldnames=["version", "particion", "clase", "video", "recorte"])
@@ -323,7 +323,7 @@ class RevisionDeteccion(unittest.TestCase):
                 validar_anotacion(datos)
 
     def test_invariantes_invalidas_contrato_y_guardas_sin_marca(self):
-        from src.dataset.anotaciones import validar_diagnostico, rechazar_filas_clasificacion
+        from entrenamiento.dataset.anotaciones import validar_diagnostico, rechazar_filas_clasificacion
         obj = diagnosticar(self.objeto, "bueno", "completa")
         for cambios in ({"integridad_visible": "auto"}, {"estado_evaluacion": "auto"},
                         {"clase": "unknown"}, {"revision": "pendiente"},
@@ -475,7 +475,7 @@ class RevisionDeteccion(unittest.TestCase):
                 e.confirmar_exhaustividad()
 
     def test_preparacion_colision_y_fallo_escritura_no_publican(self):
-        from src.dataset.preparar_revision_deteccion import cargar_sesion as real
+        from entrenamiento.dataset.preparar_revision_deteccion import cargar_sesion as real
         sentinel = self.sesion / "ajeno.txt"
 
         def publicar_otro(base):
@@ -484,21 +484,21 @@ class RevisionDeteccion(unittest.TestCase):
             sentinel.write_text("ajeno")
             return datos
 
-        with patch("src.dataset.preparar_revision_deteccion.cargar_sesion",
+        with patch("entrenamiento.dataset.preparar_revision_deteccion.cargar_sesion",
                    side_effect=publicar_otro):
             with self.assertRaises(FileExistsError):
                 self.crear()
         self.assertEqual(sentinel.read_text(), "ajeno")
-        with patch("src.dataset.preparar_revision_deteccion.escribir_atomico",
+        with patch("entrenamiento.dataset.preparar_revision_deteccion.escribir_atomico",
                    side_effect=OSError("Fallo sintético de escritura")):
             with self.assertRaises(OSError):
                 preparar(self.origen, self.base / "fallida", self.fotos, self.frames)
         self.assertFalse((self.base / "fallida").exists())
 
     def test_legacy_gui_y_propuestas_rechazan_version_nueva(self):
-        from src.dataset.etiquetar_sam import Etiquetador
-        from src.dataset.propuestas_sam import validar_propuesta
-        from src.dataset.originales_sam import EntradaImagen
+        from entrenamiento.dataset.etiquetar_sam import Etiquetador
+        from entrenamiento.dataset.propuestas_sam import validar_propuesta
+        from entrenamiento.dataset.originales_sam import EntradaImagen
         self.crear()
         e = Etiquetador(None, [self.foto], self.sesion / "anotaciones")
         with self.assertRaisesRegex(ValueError, "incompatible"):
@@ -534,12 +534,12 @@ class RevisionDeteccion(unittest.TestCase):
                     Path(dst).write_text("corrupción sintética")
                 return resultado
             with self.subTest(control=control):
-                with patch("src.dataset.preparar_revision_deteccion.shutil.copyfile", side_effect=copiar):
+                with patch("entrenamiento.dataset.preparar_revision_deteccion.shutil.copyfile", side_effect=copiar):
                     with self.assertRaises(OSError):
                         self.crear()
                 self.assertFalse(self.sesion.exists())
         (self.origen / "excluidos.csv").unlink()
-        with patch("src.dataset.preparar_revision_deteccion.validar_exclusiones"):
+        with patch("entrenamiento.dataset.preparar_revision_deteccion.validar_exclusiones"):
             with self.assertRaises(FileNotFoundError):
                 self.crear()
         self.assertFalse(self.sesion.exists())

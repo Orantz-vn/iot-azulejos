@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.dataset.revisar_errores_validacion import _celda, generar_revision
+from entrenamiento.dataset.revisar_errores_validacion import _celda, generar_revision
 
 COLUMNAS_MANIFIESTO = [
     "recorte", "clase", "video", "imagen", "objeto", "particion",

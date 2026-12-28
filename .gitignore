@@ -6,7 +6,7 @@ telegram.env~
 
 # Datos industriales, datasets y resultados generados: mantener localmente.
 /data/
-/src/AZULEJOS/
+/entrenamiento/datos_originales/
 /backups/
 /logs/
 
@@ -32,4 +32,3 @@ android/**/build/
 android/**/*.iml
 android/**/*.jks
 android/**/*.keystore
-/android/app/src/main/assets/clasificador_azulejos.tflite

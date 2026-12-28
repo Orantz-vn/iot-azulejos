@@ -7,10 +7,10 @@ from unittest.mock import Mock
 import cv2
 import numpy as np
 
-from src.coordinador_inspeccion import InspectionCoordinator, InspectionState
-from src.detector import DetectorError, Prediction, RegionOfInterest, TileDetector
-from src.eventos_defecto import EpisodeManager
-from src.video_source import FrameSource
+from raspberry.src.coordinador_inspeccion import InspectionCoordinator, InspectionState
+from raspberry.src.detector import DetectorError, Prediction, RegionOfInterest, TileDetector
+from raspberry.src.eventos_defecto import EpisodeManager
+from raspberry.src.video_source import FrameSource
 
 
 class FakeCapture:
@@ -50,7 +50,7 @@ class CoordinatorTests(unittest.TestCase):
         self.predictor.predict.side_effect = (
             [self.defect] * 5 + [self.good] * 3 + [self.defect] * 3
         )
-        with self.assertLogs("src.coordinador_inspeccion", level="INFO") as logs:
+        with self.assertLogs("raspberry.src.coordinador_inspeccion", level="INFO") as logs:
             results = [self.coordinator.process(self.frame) for _ in range(11)]
         events = [result.event for result in results if result.event is not None]
         self.assertEqual(len(events), 2)
@@ -65,7 +65,7 @@ class CoordinatorTests(unittest.TestCase):
         coordinator = InspectionCoordinator(None)
         source = Mock()
         consumer = Mock()
-        with self.assertLogs("src.coordinador_inspeccion", level="WARNING"):
+        with self.assertLogs("raspberry.src.coordinador_inspeccion", level="WARNING"):
             with self.assertRaisesRegex(DetectorError, "Modelo no disponible"):
                 coordinator.run(source, threading.Event(), consumer)
             with self.assertRaises(DetectorError):

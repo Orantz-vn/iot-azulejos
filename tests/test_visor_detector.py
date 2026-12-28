@@ -7,9 +7,9 @@ from unittest.mock import patch
 import cv2
 import numpy as np
 
-from src.detector import DetectorError, RegionOfInterest
-from src.video_source import FrameSource
-from src.visor_detector import (
+from raspberry.src.detector import DetectorError, RegionOfInterest
+from raspberry.src.video_source import FrameSource
+from raspberry.src.visor_detector import (
     STATUS,
     ViewConfiguration,
     load_configuration,
@@ -82,14 +82,14 @@ class ViewerTests(unittest.TestCase):
     def test_save_failure_preserves_existing_configuration_and_cleans_temporary(self):
         save_configuration(self.config_path, self.configuration)
         original = self.config_path.read_bytes()
-        with patch("src.visor_detector.os.replace", side_effect=OSError("disk")):
+        with patch("raspberry.src.visor_detector.os.replace", side_effect=OSError("disk")):
             with self.assertRaises(DetectorError):
                 save_configuration(self.config_path, self.configuration)
         self.assertEqual(self.config_path.read_bytes(), original)
         self.assertEqual(list(self.directory.glob("*.tmp")), [])
 
     def test_render_preserves_original_and_displays_no_model_status(self):
-        with patch("src.visor_detector.cv2.putText", wraps=cv2.putText) as text:
+        with patch("raspberry.src.visor_detector.cv2.putText", wraps=cv2.putText) as text:
             rendered = render_frame(self.frame, self.configuration)
         self.assertTrue(any(call.args[1] == STATUS for call in text.call_args_list))
         self.assertEqual(rendered.shape, (150, 850, 3))
@@ -108,13 +108,13 @@ class ViewerTests(unittest.TestCase):
     def test_video_pause_does_not_consume_frames(self):
         save_configuration(self.config_path, self.configuration)
         capture = FakeCapture([(True, self.frame), (True, self.frame)])
-        with patch("src.video_source.cv2.VideoCapture", return_value=capture), \
+        with patch("raspberry.src.video_source.cv2.VideoCapture", return_value=capture), \
                 patch.object(capture, "read", wraps=capture.read) as read, \
-                patch("src.visor_detector.cv2.namedWindow"), \
-                patch("src.visor_detector.cv2.imshow"), \
-                patch("src.visor_detector.cv2.getWindowProperty", return_value=1), \
-                patch("src.visor_detector.cv2.waitKey", side_effect=[32, -1, ord("q")]), \
-                patch("src.visor_detector.cv2.destroyAllWindows"):
+                patch("raspberry.src.visor_detector.cv2.namedWindow"), \
+                patch("raspberry.src.visor_detector.cv2.imshow"), \
+                patch("raspberry.src.visor_detector.cv2.getWindowProperty", return_value=1), \
+                patch("raspberry.src.visor_detector.cv2.waitKey", side_effect=[32, -1, ord("q")]), \
+                patch("raspberry.src.visor_detector.cv2.destroyAllWindows"):
             run_viewer(self.video, self.config_path)
         self.assertEqual(read.call_count, 1)
         self.assertTrue(capture.released)
@@ -122,9 +122,9 @@ class ViewerTests(unittest.TestCase):
     def test_viewer_releases_camera_on_resolution_mismatch(self):
         save_configuration(self.config_path, self.configuration)
         capture = FakeCapture([(True, np.zeros((40, 60, 3), np.uint8))])
-        with patch("src.video_source.cv2.VideoCapture", return_value=capture), \
-                patch("src.visor_detector.cv2.namedWindow"), \
-                patch("src.visor_detector.cv2.destroyAllWindows"), \
+        with patch("raspberry.src.video_source.cv2.VideoCapture", return_value=capture), \
+                patch("raspberry.src.visor_detector.cv2.namedWindow"), \
+                patch("raspberry.src.visor_detector.cv2.destroyAllWindows"), \
                 self.assertRaisesRegex(DetectorError, "resolución"):
             run_viewer(0, self.config_path)
         self.assertTrue(capture.released)
@@ -156,7 +156,7 @@ class ViewerTests(unittest.TestCase):
             self.assertTrue(capture.released)
 
     def test_local_file_required_without_network_capture(self):
-        with patch("src.video_source.cv2.VideoCapture") as capture:
+        with patch("raspberry.src.video_source.cv2.VideoCapture") as capture:
             with self.assertRaises(DetectorError):
                 FrameSource(self.directory / "missing.avi")
         capture.assert_not_called()
@@ -164,23 +164,23 @@ class ViewerTests(unittest.TestCase):
     def test_viewer_uses_existing_configuration_and_releases_on_quit(self):
         save_configuration(self.config_path, self.configuration)
         capture = FakeCapture([(True, self.frame)])
-        with patch("src.video_source.cv2.VideoCapture", return_value=capture), \
-                patch("src.visor_detector.cv2.namedWindow"), \
-                patch("src.visor_detector.cv2.imshow"), \
-                patch("src.visor_detector.cv2.waitKey", return_value=ord("q")), \
-                patch("src.visor_detector.cv2.destroyAllWindows") as close:
+        with patch("raspberry.src.video_source.cv2.VideoCapture", return_value=capture), \
+                patch("raspberry.src.visor_detector.cv2.namedWindow"), \
+                patch("raspberry.src.visor_detector.cv2.imshow"), \
+                patch("raspberry.src.visor_detector.cv2.waitKey", return_value=ord("q")), \
+                patch("raspberry.src.visor_detector.cv2.destroyAllWindows") as close:
             run_viewer(self.video, self.config_path)
         self.assertTrue(capture.released)
         close.assert_called_once()
 
     def test_selection_saves_real_image_coordinates(self):
         capture = FakeCapture([(True, self.frame)])
-        with patch("src.video_source.cv2.VideoCapture", return_value=capture), \
-                patch("src.visor_detector.cv2.namedWindow"), \
-                patch("src.visor_detector.cv2.selectROI", return_value=(10, 10, 40, 30)), \
-                patch("src.visor_detector.cv2.imshow"), \
-                patch("src.visor_detector.cv2.waitKey", return_value=ord("q")), \
-                patch("src.visor_detector.cv2.destroyAllWindows"):
+        with patch("raspberry.src.video_source.cv2.VideoCapture", return_value=capture), \
+                patch("raspberry.src.visor_detector.cv2.namedWindow"), \
+                patch("raspberry.src.visor_detector.cv2.selectROI", return_value=(10, 10, 40, 30)), \
+                patch("raspberry.src.visor_detector.cv2.imshow"), \
+                patch("raspberry.src.visor_detector.cv2.waitKey", return_value=ord("q")), \
+                patch("raspberry.src.visor_detector.cv2.destroyAllWindows"):
             run_viewer(0, self.config_path, select_roi=True)
         self.assertEqual(load_configuration(self.config_path), self.configuration)
         self.assertTrue(capture.released)
@@ -189,10 +189,10 @@ class ViewerTests(unittest.TestCase):
         save_configuration(self.config_path, self.configuration)
         original = self.config_path.read_bytes()
         capture = FakeCapture([(True, self.frame)])
-        with patch("src.video_source.cv2.VideoCapture", return_value=capture), \
-                patch("src.visor_detector.cv2.namedWindow"), \
-                patch("src.visor_detector.cv2.selectROI", return_value=(0, 0, 0, 0)), \
-                patch("src.visor_detector.cv2.destroyAllWindows"):
+        with patch("raspberry.src.video_source.cv2.VideoCapture", return_value=capture), \
+                patch("raspberry.src.visor_detector.cv2.namedWindow"), \
+                patch("raspberry.src.visor_detector.cv2.selectROI", return_value=(0, 0, 0, 0)), \
+                patch("raspberry.src.visor_detector.cv2.destroyAllWindows"):
             run_viewer(0, self.config_path, select_roi=True)
         self.assertEqual(self.config_path.read_bytes(), original)
         self.assertTrue(capture.released)

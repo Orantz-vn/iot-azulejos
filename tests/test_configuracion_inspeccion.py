@@ -7,9 +7,9 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
-from src.configuracion_inspeccion import load_inspection_configuration
-from src.detector import DetectorError
-from src.iniciar_inspeccion import main
+from raspberry.src.configuracion_inspeccion import load_inspection_configuration
+from raspberry.src.detector import DetectorError
+from raspberry.src.iniciar_inspeccion import main
 
 
 class InspectionConfigurationTests(unittest.TestCase):
@@ -144,8 +144,8 @@ class InspectionConfigurationTests(unittest.TestCase):
         self.write()
         before = set(self.directory.iterdir())
         output = StringIO()
-        with patch("src.video_source.cv2.VideoCapture") as capture, \
-                patch("src.visor_detector.cv2.namedWindow") as window, \
+        with patch("raspberry.src.video_source.cv2.VideoCapture") as capture, \
+                patch("raspberry.src.visor_detector.cv2.namedWindow") as window, \
                 redirect_stdout(output):
             code = main(["--config", str(self.path), "--check"])
         self.assertEqual(code, 0)
@@ -157,7 +157,7 @@ class InspectionConfigurationTests(unittest.TestCase):
     def test_run_reports_no_model_without_opening_source(self):
         self.write()
         error = StringIO()
-        with patch("src.video_source.cv2.VideoCapture") as capture, \
+        with patch("raspberry.src.video_source.cv2.VideoCapture") as capture, \
                 redirect_stderr(error):
             code = main(["--config", str(self.path), "--run"])
         self.assertEqual(code, 1)

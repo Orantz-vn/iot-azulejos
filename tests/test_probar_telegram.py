@@ -4,7 +4,7 @@ from unittest.mock import patch
 import requests
 
 import probar_telegram
-from src.alertas_telegram import TelegramAlertError
+from raspberry.src.alertas_telegram import TelegramAlertError
 
 
 class ProbarTelegramTests(unittest.TestCase):

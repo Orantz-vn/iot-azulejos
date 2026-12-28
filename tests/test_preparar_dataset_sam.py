@@ -1,7 +1,7 @@
 import unittest
 from pathlib import Path
 
-from src.dataset.preparar_dataset_sam import ObjetoEtiquetado, dividir_por_video
+from entrenamiento.dataset.preparar_dataset_sam import ObjetoEtiquetado, dividir_por_video
 
 
 def crear_objetos(conteos: dict[str, dict[str, int]]) -> list[ObjetoEtiquetado]:

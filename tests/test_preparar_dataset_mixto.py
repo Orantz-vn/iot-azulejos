@@ -8,9 +8,9 @@ from unittest.mock import patch
 import cv2
 import numpy as np
 
-from src.dataset.originales_sam import EntradaImagen
-from src.dataset.preparar_dataset_mixto import preparar
-from src.dataset.preparar_dataset_sam import OrigenAutorizado
+from entrenamiento.dataset.originales_sam import EntradaImagen
+from entrenamiento.dataset.preparar_dataset_mixto import preparar
+from entrenamiento.dataset.preparar_dataset_sam import OrigenAutorizado
 
 
 class PruebasDatasetMixto(unittest.TestCase):
@@ -45,8 +45,8 @@ class PruebasDatasetMixto(unittest.TestCase):
                     datos["estado"] = estado
                 (videos / f"{ruta.stem}.json").write_text(json.dumps(datos), encoding="utf-8")
             salida = base / "dataset"
-            with patch("src.dataset.preparar_dataset_mixto.cargar_manifiesto", return_value=entradas), \
-                    patch("src.dataset.preparar_dataset_mixto.cargar_origenes",
+            with patch("entrenamiento.dataset.preparar_dataset_mixto.cargar_manifiesto", return_value=entradas), \
+                    patch("entrenamiento.dataset.preparar_dataset_mixto.cargar_origenes",
                           return_value={"clip": OrigenAutorizado("clip.mp4", True)}):
                 preparar(base / "manifest.json", fotos, videos, frames, base / "eventos.csv", salida)
                 with self.assertRaises(FileExistsError):

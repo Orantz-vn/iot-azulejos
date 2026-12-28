@@ -12,8 +12,8 @@ validacion); fases 3, 4 y 5 abiertas. Historial y decisiones en [PROYECTO.md](PR
 | Parte | Carpeta | Guia |
 |---|---|---|
 | App Android (grabacion + inspeccion DEMO + Telegram) | `android/` | [android/README_ANDROID.md](android/README_ANDROID.md) |
-| Inspeccion local en Raspberry Pi (Python) | `src/` (raiz) | [RASPBERRY_PI_README.md](RASPBERRY_PI_README.md) |
-| Preparacion de datos y entrenamiento | `src/dataset/`, `src/deteccion/` | [ENTRENAMIENTO_README.md](ENTRENAMIENTO_README.md) |
+| Inspeccion local en Raspberry Pi (Python) | `raspberry/` | [raspberry/README.md](raspberry/README.md) |
+| Preparacion de datos y entrenamiento | `entrenamiento/` | [entrenamiento/README.md](entrenamiento/README.md) |
 | Bot de Telegram | - | [MANUAL_TELEGRAM.md](MANUAL_TELEGRAM.md) |
 
 ## Entornos Python

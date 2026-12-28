@@ -5,11 +5,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from src.dataset.entrenar_clasificador import (
+from entrenamiento.dataset.entrenar_clasificador import (
     cargar_manifiesto, crear_modelo, entrenar, metricas_por_origen, ruta_pesos_cache,
 )
 
-MODULO = "src.dataset.entrenar_clasificador"
+MODULO = "entrenamiento.dataset.entrenar_clasificador"
 
 
 class PruebasEvaluacionMixta(unittest.TestCase):
@@ -137,7 +137,7 @@ class PruebasEvaluacionMixta(unittest.TestCase):
         with patch("sys.argv", ["entrenar", "--sin-red"]), patch(
             f"{MODULO}.entrenar"
         ) as ejecutar:
-            from src.dataset.entrenar_clasificador import main
+            from entrenamiento.dataset.entrenar_clasificador import main
             main()
         self.assertTrue(ejecutar.call_args.kwargs["sin_red"])
 

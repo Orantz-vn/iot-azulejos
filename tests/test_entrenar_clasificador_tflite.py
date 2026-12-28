@@ -7,7 +7,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from src.dataset.entrenar_clasificador_tflite import (
+from entrenamiento.dataset.entrenar_clasificador_tflite import (
     NOMBRE_TFLITE, TAMANO, cargar_manifiesto, entrenar, metricas, pesos_clase, sha256,
 )
 

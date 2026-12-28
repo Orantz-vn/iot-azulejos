@@ -1,7 +1,7 @@
 import unittest
 
-from src.detector import DetectorError, Prediction
-from src.eventos_defecto import EpisodeConfiguration, EpisodeManager
+from raspberry.src.detector import DetectorError, Prediction
+from raspberry.src.eventos_defecto import EpisodeConfiguration, EpisodeManager
 
 
 class EpisodeManagerTests(unittest.TestCase):
@@ -78,7 +78,7 @@ class EpisodeManagerTests(unittest.TestCase):
     def test_error_interrupts_confirmation_and_is_logged(self):
         self.manager.update(self.defect)
         self.manager.update(self.defect)
-        with self.assertLogs("src.eventos_defecto", level="ERROR"):
+        with self.assertLogs("raspberry.src.eventos_defecto", level="ERROR"):
             self.manager.report_error()
         self.confirm()
 
@@ -86,7 +86,7 @@ class EpisodeManagerTests(unittest.TestCase):
         self.confirm()
         self.manager.update(self.good)
         self.manager.update(self.good)
-        with self.assertLogs("src.eventos_defecto", level="ERROR"):
+        with self.assertLogs("raspberry.src.eventos_defecto", level="ERROR"):
             self.manager.report_error()
         self.assertTrue(self.manager.episode_active)
         self.assertIsNone(self.manager.update(self.defect))
@@ -133,7 +133,7 @@ class EpisodeManagerTests(unittest.TestCase):
     def test_pause_interrupts_streaks_without_rearming_or_error(self):
         self.manager.update(self.defect)
         self.manager.update(self.defect)
-        with self.assertNoLogs("src.eventos_defecto", level="ERROR"):
+        with self.assertNoLogs("raspberry.src.eventos_defecto", level="ERROR"):
             self.manager.interrupt_streaks()
         self.assertIsNone(self.manager.update(self.defect))
         self.assertIsNone(self.manager.update(self.defect))

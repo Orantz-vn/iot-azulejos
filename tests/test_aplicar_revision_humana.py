@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.dataset.aplicar_revision_humana import (
+from entrenamiento.dataset.aplicar_revision_humana import (
     _revisiones_humanas,
     aplicar_revision,
     copiar_dataset_filtrado,

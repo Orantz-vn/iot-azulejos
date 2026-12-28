@@ -20,13 +20,13 @@ import torch
 from PIL import Image
 from torchvision.models import mobilenet_v3_small
 
-from src import demo_video_telegram as demo
-from src.alertas_telegram import TelegramAlerter, TelegramConfigurationError
-from src.dataset.entrenar_clasificador import crear_transformacion
-from src.dataset.recortes import letterbox
-from src.detector import DetectorError, Prediction, RegionOfInterest
-from src.eventos_defecto import EpisodeConfiguration
-from src.visor_detector import ViewConfiguration, load_configuration, save_configuration
+from entrenamiento import demo_video_telegram as demo
+from raspberry.src.alertas_telegram import TelegramAlerter, TelegramConfigurationError
+from entrenamiento.dataset.entrenar_clasificador import crear_transformacion
+from entrenamiento.dataset.recortes import letterbox
+from raspberry.src.detector import DetectorError, Prediction, RegionOfInterest
+from raspberry.src.eventos_defecto import EpisodeConfiguration
+from raspberry.src.visor_detector import ViewConfiguration, load_configuration, save_configuration
 
 
 _NETWORK_GUARD = None
@@ -199,7 +199,7 @@ class CheckpointTests(unittest.TestCase):
     def test_loads_synthetic_checkpoint_strictly_without_download(self):
         torch.save(synthetic_checkpoint(), self.path)
         with patch("torch.hub.load_state_dict_from_url", side_effect=AssertionError("descarga")), \
-                patch("src.demo_video_telegram.torch.load", wraps=torch.load) as load:
+                patch("entrenamiento.demo_video_telegram.torch.load", wraps=torch.load) as load:
             predictor = demo.cargar_predictor(self.path, umbral=0.5)
         self.assertTrue(load.call_args.kwargs["weights_only"])
         self.assertEqual(load.call_args.kwargs["map_location"], "cpu")
@@ -374,7 +374,7 @@ class NotifierTests(unittest.TestCase):
         alerter = TelegramAlerter("123456:example-token", "123456789", session=session,
                                   control_session=FakeSession(), send_only=True)
         notifier = demo.NotificadorTelegram(alerter)
-        with patch("src.alertas_telegram.time.sleep") as sleep:
+        with patch("raspberry.src.alertas_telegram.time.sleep") as sleep:
             notifier.notificar(0.9)
             notifier.esperar()
         notifier.cerrar()
@@ -445,15 +445,15 @@ class DemoLoopTests(unittest.TestCase):
             texts.append(text)
             return image
 
-        with patch("src.video_source.cv2.VideoCapture", return_value=capture), \
-                patch("src.demo_video_telegram.cv2.namedWindow"), \
-                patch("src.demo_video_telegram.cv2.imshow") as show, \
-                patch("src.demo_video_telegram.cv2.putText", side_effect=put_text), \
-                patch("src.demo_video_telegram.cv2.getWindowProperty", return_value=1), \
-                patch("src.demo_video_telegram.cv2.waitKey", side_effect=keys), \
-                patch("src.demo_video_telegram.cv2.selectROI",
+        with patch("raspberry.src.video_source.cv2.VideoCapture", return_value=capture), \
+                patch("entrenamiento.demo_video_telegram.cv2.namedWindow"), \
+                patch("entrenamiento.demo_video_telegram.cv2.imshow") as show, \
+                patch("entrenamiento.demo_video_telegram.cv2.putText", side_effect=put_text), \
+                patch("entrenamiento.demo_video_telegram.cv2.getWindowProperty", return_value=1), \
+                patch("entrenamiento.demo_video_telegram.cv2.waitKey", side_effect=keys), \
+                patch("entrenamiento.demo_video_telegram.cv2.selectROI",
                       return_value=select or (0, 0, 0, 0)), \
-                patch("src.demo_video_telegram.cv2.destroyAllWindows") as close, \
+                patch("entrenamiento.demo_video_telegram.cv2.destroyAllWindows") as close, \
                 contextlib.redirect_stdout(output):
             try:
                 result = demo.ejecutar_demo(
@@ -533,13 +533,13 @@ class DemoLoopTests(unittest.TestCase):
         self.assertEqual(self.roi_path.read_bytes(), original)
 
     def run_plain(self, capture, keys, predictor, *, window_visible=1):
-        with patch("src.video_source.cv2.VideoCapture", return_value=capture), \
-                patch("src.demo_video_telegram.cv2.namedWindow"), \
-                patch("src.demo_video_telegram.cv2.imshow"), \
-                patch("src.demo_video_telegram.cv2.getWindowProperty",
+        with patch("raspberry.src.video_source.cv2.VideoCapture", return_value=capture), \
+                patch("entrenamiento.demo_video_telegram.cv2.namedWindow"), \
+                patch("entrenamiento.demo_video_telegram.cv2.imshow"), \
+                patch("entrenamiento.demo_video_telegram.cv2.getWindowProperty",
                       return_value=window_visible), \
-                patch("src.demo_video_telegram.cv2.waitKey", side_effect=keys), \
-                patch("src.demo_video_telegram.cv2.destroyAllWindows") as close, \
+                patch("entrenamiento.demo_video_telegram.cv2.waitKey", side_effect=keys), \
+                patch("entrenamiento.demo_video_telegram.cv2.destroyAllWindows") as close, \
                 contextlib.redirect_stdout(io.StringIO()):
             result = demo.ejecutar_demo(
                 self.video, self.roi_path, predictor,
@@ -564,9 +564,9 @@ class DemoLoopTests(unittest.TestCase):
 
     def test_resolution_mismatch_is_error_and_releases(self):
         capture = FakeCapture([np.zeros((40, 60, 3), np.uint8)])
-        with patch("src.video_source.cv2.VideoCapture", return_value=capture), \
-                patch("src.demo_video_telegram.cv2.namedWindow"), \
-                patch("src.demo_video_telegram.cv2.destroyAllWindows") as close, \
+        with patch("raspberry.src.video_source.cv2.VideoCapture", return_value=capture), \
+                patch("entrenamiento.demo_video_telegram.cv2.namedWindow"), \
+                patch("entrenamiento.demo_video_telegram.cv2.destroyAllWindows") as close, \
                 self.assertRaisesRegex(DetectorError, "resolución"):
             demo.ejecutar_demo(
                 self.video, self.roi_path, SequencePredictor([]),
@@ -617,17 +617,17 @@ class MainTests(unittest.TestCase):
         root.addHandler(handler)
         self.addCleanup(root.removeHandler, handler)
         with contextlib.ExitStack() as stack:
-            stack.enter_context(patch("src.demo_video_telegram.cargar_predictor",
+            stack.enter_context(patch("entrenamiento.demo_video_telegram.cargar_predictor",
                                       return_value=predictor))
-            stack.enter_context(patch("src.demo_video_telegram.TelegramAlerter.from_environment",
+            stack.enter_context(patch("entrenamiento.demo_video_telegram.TelegramAlerter.from_environment",
                                       return_value=alerter))
-            opened = stack.enter_context(patch("src.video_source.cv2.VideoCapture",
+            opened = stack.enter_context(patch("raspberry.src.video_source.cv2.VideoCapture",
                                                return_value=capture))
-            stack.enter_context(patch("src.demo_video_telegram.cv2.namedWindow"))
-            show = stack.enter_context(patch("src.demo_video_telegram.cv2.imshow"))
-            stack.enter_context(patch("src.demo_video_telegram.cv2.selectROI",
+            stack.enter_context(patch("entrenamiento.demo_video_telegram.cv2.namedWindow"))
+            show = stack.enter_context(patch("entrenamiento.demo_video_telegram.cv2.imshow"))
+            stack.enter_context(patch("entrenamiento.demo_video_telegram.cv2.selectROI",
                                       return_value=(1, 1, 20, 20)))
-            close = stack.enter_context(patch("src.demo_video_telegram.cv2.destroyAllWindows"))
+            close = stack.enter_context(patch("entrenamiento.demo_video_telegram.cv2.destroyAllWindows"))
             if target is not None:
                 # Incluye secretos sintéticos tanto en strerror como en filename.
                 fault = error(
@@ -672,16 +672,16 @@ class MainTests(unittest.TestCase):
         self.check_roi_failure(target="pathlib.Path.read_text", error=OSError)
 
     def test_roi_write_permission_failure_is_sanitized_and_releases(self):
-        self.check_roi_failure(selecting=True, target="src.visor_detector.os.replace",
+        self.check_roi_failure(selecting=True, target="raspberry.src.visor_detector.os.replace",
                                error=PermissionError)
 
     def test_roi_write_failure_is_sanitized_and_releases(self):
-        self.check_roi_failure(selecting=True, target="src.visor_detector.os.replace",
+        self.check_roi_failure(selecting=True, target="raspberry.src.visor_detector.os.replace",
                                error=OSError)
 
     def test_roi_save_enospc_is_sanitized_cleans_temporary_and_preserves_original(self):
         # ENOSPC en fsync recorre el save real, su DetectorError y limpieza temporal.
-        self.check_roi_failure(selecting=True, target="src.visor_detector.os.fsync",
+        self.check_roi_failure(selecting=True, target="raspberry.src.visor_detector.os.fsync",
                                error=OSError, error_number=errno.ENOSPC)
 
     def test_help_disclaims_absolute_shutdown_deadline(self):
@@ -694,8 +694,8 @@ class MainTests(unittest.TestCase):
         self.assertIn("slow-drip", help_text)
 
     def test_model_load_failure_stops_before_opening_video_or_telegram(self):
-        with patch("src.video_source.cv2.VideoCapture") as capture, \
-                patch("src.demo_video_telegram.TelegramAlerter.from_environment") as telegram:
+        with patch("raspberry.src.video_source.cv2.VideoCapture") as capture, \
+                patch("entrenamiento.demo_video_telegram.TelegramAlerter.from_environment") as telegram:
             code, output = self.call_main(
                 "--video", str(self.video), "--config", str(self.roi),
                 "--modelo", str(self.directory / "falta.pth"), "--telegram",
@@ -706,8 +706,8 @@ class MainTests(unittest.TestCase):
         self.assertIn("modelo", output.lower())
 
     def test_telegram_configuration_error_is_explicit_without_fallback(self):
-        with patch("src.demo_video_telegram.cargar_predictor", return_value=object()), \
-                patch("src.demo_video_telegram.ejecutar_demo") as run, \
+        with patch("entrenamiento.demo_video_telegram.cargar_predictor", return_value=object()), \
+                patch("entrenamiento.demo_video_telegram.ejecutar_demo") as run, \
                 patch.dict(os.environ, {"TELEGRAM_ALERTS_ENABLED": "false"}, clear=True):
             code, output = self.call_main(
                 "--video", str(self.video), "--config", str(self.roi), "--telegram",
@@ -718,9 +718,9 @@ class MainTests(unittest.TestCase):
 
     def test_telegram_flag_uses_send_only_environment_helper_and_closes(self):
         alerter = RecordingAlerter()
-        with patch("src.demo_video_telegram.cargar_predictor", return_value=object()), \
-                patch("src.demo_video_telegram.ejecutar_demo", return_value=True) as run, \
-                patch("src.demo_video_telegram.TelegramAlerter.from_environment",
+        with patch("entrenamiento.demo_video_telegram.cargar_predictor", return_value=object()), \
+                patch("entrenamiento.demo_video_telegram.ejecutar_demo", return_value=True) as run, \
+                patch("entrenamiento.demo_video_telegram.TelegramAlerter.from_environment",
                       return_value=alerter) as factory:
             code, _ = self.call_main(
                 "--video", str(self.video), "--config", str(self.roi), "--telegram",
@@ -732,9 +732,9 @@ class MainTests(unittest.TestCase):
         self.assertEqual(run.call_args.kwargs["episodios"], EpisodeConfiguration(3, 3, 0.0))
 
     def test_without_flag_telegram_is_never_created(self):
-        with patch("src.demo_video_telegram.cargar_predictor", return_value=object()), \
-                patch("src.demo_video_telegram.ejecutar_demo", return_value=True) as run, \
-                patch("src.demo_video_telegram.TelegramAlerter") as telegram:
+        with patch("entrenamiento.demo_video_telegram.cargar_predictor", return_value=object()), \
+                patch("entrenamiento.demo_video_telegram.ejecutar_demo", return_value=True) as run, \
+                patch("entrenamiento.demo_video_telegram.TelegramAlerter") as telegram:
             code, _ = self.call_main("--video", str(self.video), "--config", str(self.roi))
         self.assertEqual(code, 0)
         telegram.assert_not_called()
@@ -749,9 +749,9 @@ class MainTests(unittest.TestCase):
                     {"side_effect": outcome} if isinstance(outcome, Exception)
                     else {"return_value": outcome}
                 )
-                with patch("src.demo_video_telegram.cargar_predictor", return_value=object()), \
-                        patch("src.demo_video_telegram.ejecutar_demo", **run), \
-                        patch("src.demo_video_telegram.TelegramAlerter.from_environment",
+                with patch("entrenamiento.demo_video_telegram.cargar_predictor", return_value=object()), \
+                        patch("entrenamiento.demo_video_telegram.ejecutar_demo", **run), \
+                        patch("entrenamiento.demo_video_telegram.TelegramAlerter.from_environment",
                               return_value=alerter):
                     code, _ = self.call_main(
                         "--video", str(self.video), "--config", str(self.roi), "--telegram",
@@ -769,8 +769,8 @@ class MainTests(unittest.TestCase):
             self.assertEqual(context.exception.code, 2)
 
     def test_file_selector_used_only_without_video_and_cancel_does_nothing(self):
-        with patch("src.demo_video_telegram.elegir_video", return_value=None) as chooser, \
-                patch("src.demo_video_telegram.cargar_predictor") as load:
+        with patch("entrenamiento.demo_video_telegram.elegir_video", return_value=None) as chooser, \
+                patch("entrenamiento.demo_video_telegram.cargar_predictor") as load:
             code, _ = self.call_main("--config", str(self.roi))
         self.assertEqual(code, 0)
         chooser.assert_called_once()

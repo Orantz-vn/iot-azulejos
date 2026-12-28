@@ -11,10 +11,10 @@ from unittest.mock import patch
 import cv2
 import numpy as np
 
-from src.dataset.etiquetar_sam import Etiquetador
-from src.dataset.mascaras_sam import crear_objeto, decodificar, mascara_objeto
-from src.dataset.originales_sam import EntradaImagen, cargar_manifiesto, preparar
-from src.dataset.preparar_dataset_sam import OrigenAutorizado, leer_objetos
+from entrenamiento.dataset.etiquetar_sam import Etiquetador
+from entrenamiento.dataset.mascaras_sam import crear_objeto, decodificar, mascara_objeto
+from entrenamiento.dataset.originales_sam import EntradaImagen, cargar_manifiesto, preparar
+from entrenamiento.dataset.preparar_dataset_sam import OrigenAutorizado, leer_objetos
 
 
 class PruebasSAM(unittest.TestCase):
@@ -125,7 +125,7 @@ class PruebasSAM(unittest.TestCase):
     def test_rle_bordes_y_rechazo_invalido(self):
         for mascara in (np.ones((2, 3), bool), np.zeros((2, 3), bool),
                         np.eye(4, dtype=bool)):
-            from src.dataset.mascaras_sam import codificar
+            from entrenamiento.dataset.mascaras_sam import codificar
             np.testing.assert_array_equal(decodificar(codificar(mascara), mascara.shape), mascara)
         with self.assertRaises(ValueError):
             decodificar({"formato": "rle_c", "tamano": [2, 3], "cuentas": [7]}, (2, 3))
@@ -333,7 +333,7 @@ class PruebasSAM(unittest.TestCase):
         preparar(inventario, raiz, salida)
         original = json.loads(salida.read_text())
         for foto in ("AZULEJOS 2/x.jpg", "../fuera.jpg", "AZULEJOS 1/no.jpg"):
-            from src.dataset.originales_sam import validar_original
+            from entrenamiento.dataset.originales_sam import validar_original
             with self.assertRaises(ValueError):
                 validar_original(raiz, foto)
         original["imagenes"].append(original["imagenes"][0])

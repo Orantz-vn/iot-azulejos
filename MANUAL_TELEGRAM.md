@@ -291,13 +291,13 @@ garantiza la entrega de una alerta durante un fallo de red.
 
 El módulo y las pruebas simuladas implementan estos controles, pero aún no están
 conectados al detector ni probados en Telegram real o en Raspberry Pi. Existe un
-esqueleto de detector en `src/detector.py`, pero no incluye un predictor real y
+esqueleto de detector en `raspberry/src/detector.py`, pero no incluye un predictor real y
 está deliberadamente separado de Telegram. No inicies el receptor de controles
 en producción hasta completar esa integración y su validación operativa.
 
 ## 8. Demo de escritorio con vídeo (solo texto, opt-in)
 
-`src/demo_video_telegram.py` es una **DEMO en el PC** con el modelo A PyTorch
+`entrenamiento/demo_video_telegram.py` es una **DEMO en el PC** con el modelo A PyTorch
 no validado y una ROI fija (detalles en [PROYECTO.md](PROYECTO.md)). Solo
 contacta Telegram si se lanza con `--telegram`; sin esa opción no envía nada.
 Con `--telegram` envía mensajes **reales de solo texto** al chat configurado:

@@ -9,11 +9,11 @@ from unittest.mock import Mock, patch
 import cv2
 import numpy as np
 
-from src.dataset.etiquetar_sam import Etiquetador
-from src.dataset.mascaras_sam import mascara_objeto
-from src.dataset.originales_sam import cargar_manifiesto, identificador
-from src.dataset.preetiquetar_sam import ejecutar
-from src.dataset.propuestas_sam import escribir_atomico
+from entrenamiento.dataset.etiquetar_sam import Etiquetador
+from entrenamiento.dataset.mascaras_sam import mascara_objeto
+from entrenamiento.dataset.originales_sam import cargar_manifiesto, identificador
+from entrenamiento.dataset.preetiquetar_sam import ejecutar
+from entrenamiento.dataset.propuestas_sam import escribir_atomico
 
 
 class PruebasLoteSAM(unittest.TestCase):

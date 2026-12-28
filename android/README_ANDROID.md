@@ -28,8 +28,8 @@ Detalle completo de la grabacion en [README.md](README.md) y del historial en
 | `RecordingFiles.kt`, `RecordingGate.kt`, `VideoFileMetadata.kt` | Archivos, control de espacio y metadatos |
 | `inspeccion/InspectionActivity.kt` | Pantalla de inspeccion DEMO |
 | `inspeccion/ClasificadorAzulejos.kt` | Carga del `.tflite`, verificacion SHA-256 con `contrato.json`, inferencia |
-| `inspeccion/Preprocesado.kt` | Letterbox identico al de Python (`src/dataset/recortes.py`) |
-| `inspeccion/GestorEpisodios.kt` | Puerto de `src/eventos_defecto.py` |
+| `inspeccion/Preprocesado.kt` | Letterbox identico al de Python (`entrenamiento/dataset/recortes.py`) |
+| `inspeccion/GestorEpisodios.kt` | Puerto de `raspberry/src/eventos_defecto.py` |
 | `inspeccion/RoiOverlay.kt` | Dibujo de la ROI sobre la vista previa |
 | `alertas/*.kt` | Ajustes, credenciales cifradas, cliente y registro de Telegram |
 

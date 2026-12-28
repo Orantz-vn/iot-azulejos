@@ -3,7 +3,7 @@ import unittest
 
 import numpy as np
 
-from src.detector import (
+from raspberry.src.detector import (
     DetectorError,
     Prediction,
     RegionOfInterest,

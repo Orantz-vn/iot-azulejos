@@ -72,17 +72,38 @@ TensorFlow Lite, y avisará al operario por Telegram cuando confirme un defecto.
   `systemd`), con permisos mínimos, logs locales, reinicio supervisado y
   procedimiento documentado para actualizar y revertir.
 
+## Separación del código (2026-12-28)
+
+- `raspberry/`: código que se ejecuta en Raspberry Pi o el PC para inspección.
+- `entrenamiento/`: preparación de datos, auditoría y entrenamiento desde el PC.
+- `android/`: aplicación Android independiente.
+- `entrenamiento/datos_originales/`: imágenes y vídeos originales locales, fuera
+  de Git y no utilizados directamente por la Raspberry Pi.
+
+### Predictor LiteRT para Raspberry Pi (2026-12-28)
+
+- Implementado en `raspberry/src/predictor_tflite.py`: carga diferida de LiteRT,
+  verificación de `contrato.json` y SHA-256, validación de tensores, letterbox
+  224×224 con relleno 114, conversión BGR→RGB e inferencia float32.
+- `iniciar_inspeccion --run` requiere `--model`; el contrato se busca junto al
+  modelo o se indica mediante `--contract`. El modelo se valida antes de abrir
+  la cámara. `--check` no carga el modelo ni abre dispositivos.
+- Tests locales sintéticos cubren preprocesado, salida, imagen inválida y huella
+  incorrecta. Esto no completa la fase 3: el modelo disponible sigue como
+  `DEMO_NO_VALIDADO`, no sirve para operar ni generar avisos reales y falta
+  probar en Raspberry Pi y medir latencia.
+
 **Regla de avance:** validar cada fase y corregir los errores encontrados antes
 de iniciar la siguiente. Probar primero con imágenes y entorno de ensayo; no
 conectar el prototipo a funciones de control de la maquinaria.
 
 ## Visor local de cámara/vídeo y ajuste de ROI (2026-10-28)
 
-Preparación de captura/encuadre, no detección: `src/visor_detector.py` muestra
+Preparación de captura/encuadre, no detección: `raspberry/src/visor_detector.py` muestra
 la fuente local con el estado permanente «Modelo no disponible: sin detección»
 y «Telegram desconectado». No carga modelos, no inventa clasificaciones,
 no importa ni inicia Telegram, y no guarda imágenes ni vídeos.
-`src/video_source.py` comparte la lectura y liberación de recursos entre visor
+`raspberry/src/video_source.py` comparte la lectura y liberación de recursos entre visor
 y ciclo de cámara del prototipo.
 
 Desde la raíz, en PowerShell con el entorno `.venv`:
@@ -131,7 +152,7 @@ valida la detección ni el modelo, ni completa fases.
 
 ## Gestión de episodios de defecto (2026-10-28)
 
-`src/eventos_defecto.py` recibe objetos `Prediction` del detector y agrupa
+`raspberry/src/eventos_defecto.py` recibe objetos `Prediction` del detector y agrupa
 resultados consecutivos de **una sola fuente y ROI**. Es una pieza independiente,
 conectada al detector y a la captura mediante el coordinador descrito más abajo,
 pero no al visor ni a Telegram. No toca el entrenamiento, no almacena imágenes
@@ -146,7 +167,7 @@ Parámetros iniciales de ensayo, no calibrados:
 Se pueden cambiar al crear el gestor, sin modificar su lógica:
 
 ```python
-from src.eventos_defecto import EpisodeConfiguration, EpisodeManager
+from raspberry.src.eventos_defecto import EpisodeConfiguration, EpisodeManager
 
 manager = EpisodeManager(EpisodeConfiguration(
     defect_predictions=3,
@@ -188,7 +209,7 @@ reales. Esto no valida umbrales industriales ni completa una fase.
 
 ## Coordinador de inspección local (2026-10-28)
 
-`src/coordinador_inspeccion.py` conecta `FrameSource` → `TileDetector` →
+`raspberry/src/coordinador_inspeccion.py` conecta `FrameSource` → `TileDetector` →
 `EpisodeManager`. No incluye un predictor de producción, no se conecta a
 Telegram y no modifica el visor ni el entrenamiento. El visor sigue mostrando
 «Modelo no disponible: sin detección».
@@ -222,9 +243,9 @@ Ejemplo de conexión futura, con un predictor implementado y validado:
 ```python
 import threading
 
-from src.coordinador_inspeccion import InspectionCoordinator
-from src.detector import RegionOfInterest, TileDetector
-from src.video_source import FrameSource
+from raspberry.src.coordinador_inspeccion import InspectionCoordinator
+from raspberry.src.detector import RegionOfInterest, TileDetector
+from raspberry.src.video_source import FrameSource
 
 # predictor debe implementar predict(recorte_bgr) y devolver Prediction.
 # detector = TileDetector(RegionOfInterest(x, y, ancho, alto), predictor)
@@ -255,7 +276,7 @@ modelo real y la futura interfaz de estado en ejecución; no completa fases.
 
 ## Configuración común y comando de arranque (2026-10-28)
 
-`src/configuracion_inspeccion.py` valida una configuración JSON versión 1 con
+`raspberry/src/configuracion_inspeccion.py` valida una configuración JSON versión 1 con
 campos obligatorios y sin campos extra: `version`, `source`, `roi_config` y
 `episodes`. Plantilla: [inspeccion.example.json](inspeccion.example.json).
 No contiene secretos, aprobación de modelo ni ajustes de Telegram.
@@ -361,23 +382,23 @@ pruebas ni supone validación industrial.
   referencia de formato, no una regla para clasificar o descartar piezas:
   también puede haber otros tamaños y la perspectiva/cámara afecta las medidas
   observadas en píxeles.
-- Solo se usan XML de `src/AZULEJOS/AZULEJOS 1` y `fotos prueba ORGANIZADAS`;
+- Solo se usan XML de `entrenamiento/datos_originales/AZULEJOS/AZULEJOS 1` y `fotos prueba ORGANIZADAS`;
   los de `AZULEJOS 2` se descartan (no fiables). Originales intactos.
 - Las cajas del XML están en coordenadas sin rotar por EXIF: leer con
   `IMREAD_IGNORE_ORIENTATION`.
 - Dataset derivado en `data/` (local, sin Git): `inventario.csv`, `crops/`,
-  `crops.csv`, `hojas/`. Generado con `python -m src.dataset.inventario` y
-  `python -m src.dataset.recortes`.
+  `crops.csv`, `hojas/`. Generado con `python -m entrenamiento.dataset.inventario` y
+  `python -m entrenamiento.dataset.recortes`.
 - Hay fotos de ambas clases sobre suelo, confirmado por el usuario; no es
   correcto afirmar que todos los buenos están sobre rodillos y todos los
   defectuosos sobre suelo. Sigue existiendo riesgo de sesgo por fondo, cámara
   o sesión; validar con fotogramas nuevos de la cinta real.
 - Etiquetado asistido: SAM ViT-B (Apache-2.0) en `.venv-sam` (solo PC, CPU), pesos
   en `models/sam/`. Fotogramas en `data/frames_etiquetar/`, etiquetas en
-  `data/etiquetas_sam/`. Herramienta: `python -m src.dataset.etiquetar_sam`.
+  `data/etiquetas_sam/`. Herramienta: `python -m entrenamiento.dataset.etiquetar_sam`.
   Los fotogramas de los `.avi` con cajas de IA no se usan para entrenar.
 - Dataset de vídeo preparado localmente con
-  `python -m src.dataset.preparar_dataset_sam`: un recorte por objeto desde su
+  `python -m entrenamiento.dataset.preparar_dataset_sam`: un recorte por objeto desde su
   caja, redimensionado a 224×224; los originales y anotaciones no se modifican.
   Solo entran los `.mp4` definidos como limpios en el muestreador y fotogramas
   `.avi` incluidos como limpios en `eventos_video.csv`. La partición train /
@@ -389,9 +410,9 @@ pruebas ni supone validación industrial.
   validación; train, validación y prueba deben conservar ambas clases. Ejemplo
   con nombres de marcador, que deben sustituirse por vídeos realmente
   disponibles:
-  `python -m src.dataset.preparar_dataset_sam --videos-prueba NOMBRE_VIDEO_A NOMBRE_VIDEO_B --salida data/dataset_sam_prueba`
+  `python -m entrenamiento.dataset.preparar_dataset_sam --videos-prueba NOMBRE_VIDEO_A NOMBRE_VIDEO_B --salida data/dataset_sam_prueba`
   Después, entrenar usando ese dataset y una salida distinta:
-  `python -m src.dataset.entrenar_clasificador --dataset data/dataset_sam_prueba --salida data/entrenamiento_sam_prueba`.
+  `python -m entrenamiento.dataset.entrenar_clasificador --dataset data/dataset_sam_prueba --salida data/entrenamiento_sam_prueba`.
   Si el manifiesto contiene `prueba`, el entrenamiento escribe sus métricas
   agregadas y por vídeo dentro de `metricas.json`, además de
   `predicciones_prueba.csv`; el campo `prueba` vale `null` si no existe esa
@@ -412,7 +433,7 @@ pruebas ni supone validación industrial.
   y falta `video_1_t0082.50s.jpg`. No se deduce revisión humana del mero hecho de
   existir una etiqueta ni se han borrado carpetas o iniciado entrenamiento.
   Antes de unificar fotos y vídeo, repasar las etiquetas existentes con:
-  `.\.venv-sam\Scripts\python.exe -m src.dataset.etiquetar_sam --entrada data\frames_etiquetar --salida data\etiquetas_sam --repasar`.
+  `.\.venv-sam\Scripts\python.exe -m entrenamiento.dataset.etiquetar_sam --entrada data\frames_etiquetar --salida data\etiquetas_sam --repasar`.
   Este modo conserva las máscaras, muestra las etiquetas antiguas como
   pendientes y exige `A` para aceptar la imagen completa (también vacía) o `X`
   para descartarla; `N`, espacio, `P` y `Q` no aceptan. Las correcciones requieren
@@ -424,7 +445,7 @@ pruebas ni supone validación industrial.
 - Unificación tras repaso (2026-11-03): 92 fotogramas aceptados, 18 revisados
   sin objetos y 2 pendientes que el usuario autoriza a excluir conservándolos.
   La etiqueta sin fotograma sigue sin aceptación. El comando
-  `.\.venv-sam\Scripts\python.exe -m src.dataset.preparar_dataset_mixto`
+  `.\.venv-sam\Scripts\python.exe -m entrenamiento.dataset.preparar_dataset_mixto`
   genera una carpeta nueva `data/dataset_entrenamiento`, sin sobrescribir una
   existente: 1675 recortes de 706 imágenes (619 fotos con 1360 objetos y 87
   fotogramas limpios con 315 objetos). Incluye copias de anotaciones, manifiesto,
@@ -446,7 +467,7 @@ pruebas ni supone validación industrial.
   eliminó ninguna carpeta. Los originales, etiquetas y propuestas parciales
   siguen en sus ubicaciones; no mover el manifiesto original sin ajustar rutas.
 - Reparto explícito de `data/dataset_entrenamiento` (2026-11-03): la herramienta
-  `python -m src.dataset.repartir_dataset_explicito` valida el manifiesto,
+  `python -m entrenamiento.dataset.repartir_dataset_explicito` valida el manifiesto,
   anotaciones aceptadas, ausencia de pendientes, grupos indivisibles, SHA-256
   sin cruces y dimensiones 224×224; copia los bytes de recortes y anotaciones
   sin regenerar imágenes y rechaza una salida existente. La generación nueva
@@ -458,7 +479,7 @@ pruebas ni supone validación industrial.
   y entrenamiento de 12 épocas/semilla 42 sin cambios. No entrenar aún: primero
   se requieren revisiones de QA y seguridad-IoT; la validación pequeña no es
   independiente ni acredita aptitud industrial. Comando propuesto tras esas
-  revisiones: `.\.venv-sam\Scripts\python.exe -m src.dataset.entrenar_clasificador --dataset data\dataset_entrenamiento_repartido_20261103 --salida data\entrenamiento_mixto_repartido_20261103 --sin-red`.
+  revisiones: `.\.venv-sam\Scripts\python.exe -m entrenamiento.dataset.entrenar_clasificador --dataset data\dataset_entrenamiento_repartido_20261103 --salida data\entrenamiento_mixto_repartido_20261103 --sin-red`.
 - Corrección acotada de seguridad del reparto/entrenador (2026-11-03):
   `rutas_seguras.py` rechaza rutas de manifiesto con backslashes, unidad,
   UNC, traversal o ADS; comprueba `resolve().is_relative_to(base.resolve())`
@@ -506,9 +527,9 @@ pruebas ni supone validación industrial.
   6 defectuosos la validación es exploratoria, no independiente ni industrial.
   No se aprueba despliegue ni se ha iniciado otro experimento.
 - Decisión: antes de cambiar datos o modelo, el usuario revisa localmente los
-  52 errores. `python -m src.dataset.revisar_errores_validacion` (en
+  52 errores. `python -m entrenamiento.dataset.revisar_errores_validacion` (en
   `.venv-sam`) genera una carpeta nueva sin sobrescribir:
-  `.\.venv-sam\Scripts\python.exe -m src.dataset.revisar_errores_validacion --fp-esperados 51 --fn-esperados 1 --salida data\revision_errores_repartido_20261103_v2`
+  `.\.venv-sam\Scripts\python.exe -m entrenamiento.dataset.revisar_errores_validacion --fp-esperados 51 --fn-esperados 1 --salida data\revision_errores_repartido_20261103_v2`
   (por defecto `--dataset data\dataset_entrenamiento_repartido_20261103`,
   `--experimento data\entrenamiento_mixto_repartido_20261103` y la salida v2;
   el informe anterior `data\revision_errores_repartido_20261103` se conserva
@@ -599,7 +620,7 @@ pruebas ni supone validación industrial.
   estática del metadato incluida en las cinco pruebas focalizadas; matriz
   `[[93, 50], [1, 3]]` y conteos conservados.
 - Baseline exploratorio ejecutado localmente con
-  `.\.venv-sam\Scripts\python.exe -m src.dataset.entrenar_clasificador`:
+  `.\.venv-sam\Scripts\python.exe -m entrenamiento.dataset.entrenar_clasificador`:
   MobileNetV3 Small preentrenada en ImageNet, backbone congelado, clasificador
   final ajustado durante 12 épocas. La primera evaluación (321 recortes,
   exactitud 67,2%, macro-F1 0,576) queda obsoleta: se descubrieron gráficos IA
@@ -632,7 +653,7 @@ pruebas ni supone validación industrial.
   clasificación; se necesitarían contornos fieles y más datos representativos.
   Modelo, métricas y predicciones quedan localmente en `data/entrenamiento_sam/`.
 - Comparación exploratoria con el formato nominal 60×120 cm:
-  `python -m src.dataset.analizar_geometria_60x120` calcula la razón
+  `python -m entrenamiento.dataset.analizar_geometria_60x120` calcula la razón
   largo/corto del rectángulo mínimo orientado sobre cada polígono SAM y la
   compara descriptivamente con 2:1. En validación la mediana observada varía
   aproximadamente de 2,5 a 8,4 según el vídeo; muestras buenas y defectuosas
@@ -663,8 +684,8 @@ no reutilizar estas carpetas ni recertificar sus etiquetas con el editor antiguo
 Desde la raíz del proyecto, en PowerShell:
 
 ```powershell
-.\.venv-sam\Scripts\python.exe -m src.dataset.originales_sam
-.\.venv-sam\Scripts\python.exe -m src.dataset.etiquetar_sam --manifiesto data/originales_sam/manifiesto.json
+.\.venv-sam\Scripts\python.exe -m entrenamiento.dataset.originales_sam
+.\.venv-sam\Scripts\python.exe -m entrenamiento.dataset.etiquetar_sam --manifiesto data/originales_sam/manifiesto.json
 ```
 
 El primer comando prepara **solo un manifiesto**, desde `data/inventario.csv`:
@@ -685,11 +706,11 @@ Ahora también se pueden generar propuestas locales por las cajas XML:
 
 ```powershell
 # Piloto acotado: hasta tres fotos elegibles (ya realizado; reanudar toma otras).
-.\.venv-sam\Scripts\python.exe -m src.dataset.preetiquetar_sam --limite 3
+.\.venv-sam\Scripts\python.exe -m entrenamiento.dataset.preetiquetar_sam --limite 3
 # Lote completo reanudable, SOLO cuando lo decida el usuario:
-.\.venv-sam\Scripts\python.exe -m src.dataset.preetiquetar_sam
+.\.venv-sam\Scripts\python.exe -m entrenamiento.dataset.preetiquetar_sam
 # Visor/editor, abrir por el usuario:
-.\.venv-sam\Scripts\python.exe -m src.dataset.etiquetar_sam --manifiesto data/originales_sam/manifiesto.json
+.\.venv-sam\Scripts\python.exe -m entrenamiento.dataset.etiquetar_sam --manifiesto data/originales_sam/manifiesto.json
 ```
 
 El lote usa el parser XML compartido y el mapeo de clases vigente, no un
@@ -775,7 +796,7 @@ originales no se pueden reconstruir con fidelidad a partir de envolventes
 convexas. No se convierten ni sobrescriben masivamente.
 
 Flujo de vídeo sin cambios de comando:
-`.\.venv-sam\Scripts\python.exe -m src.dataset.etiquetar_sam`.
+`.\.venv-sam\Scripts\python.exe -m entrenamiento.dataset.etiquetar_sam`.
 Mantiene `data/frames_etiquetar/`, `data/etiquetas_sam/` y nombres de JSON
 anteriores. El preparador de dataset de vídeo excluye explícitamente estados
 `descartada` y `pendiente`; las etiquetas de originales **no se mezclan**
@@ -914,8 +935,8 @@ ejecutado al redactar esta sección. Su ejecución real posterior, ya aprobada,
 se documenta en «Ejecución real A/B» más abajo.
 
 ```powershell
-.\.venv-sam\Scripts\python.exe -m src.dataset.entrenar_clasificador --dataset data\depuracion_revision_humana_20261103\dataset --salida data\entrenamiento_balanceado_20261103 --equilibrar-origen --lr-head 1e-3 --epocas 12 --tamano-lote 16 --semilla 42 --cpu --sin-red
-.\.venv-sam\Scripts\python.exe -m src.dataset.entrenar_clasificador --dataset data\depuracion_revision_humana_20261103\dataset --salida data\entrenamiento_ajuste_parcial_20261103 --equilibrar-origen --ajustar-ultimo-bloque --lr-head 1e-3 --lr-bloque 1e-5 --epocas 12 --tamano-lote 16 --semilla 42 --cpu --sin-red
+.\.venv-sam\Scripts\python.exe -m entrenamiento.dataset.entrenar_clasificador --dataset data\depuracion_revision_humana_20261103\dataset --salida data\entrenamiento_balanceado_20261103 --equilibrar-origen --lr-head 1e-3 --epocas 12 --tamano-lote 16 --semilla 42 --cpu --sin-red
+.\.venv-sam\Scripts\python.exe -m entrenamiento.dataset.entrenar_clasificador --dataset data\depuracion_revision_humana_20261103\dataset --salida data\entrenamiento_ajuste_parcial_20261103 --equilibrar-origen --ajustar-ultimo-bloque --lr-head 1e-3 --lr-bloque 1e-5 --epocas 12 --tamano-lote 16 --semilla 42 --cpu --sin-red
 ```
 
 ### Seguimiento acotado: preservación BN (2026-11-03, antes de QA)
@@ -957,8 +978,8 @@ implementación posterior y verde. Comandos desde la raíz:
 .\.venv-sam\Scripts\python.exe -m unittest discover -s tests -p test_variantes_entrenamiento.py -v
 .\.venv-sam\Scripts\python.exe -m unittest discover -s tests -p test_entrenar_clasificador.py -v
 .\.venv-sam\Scripts\python.exe -m unittest discover -s tests
-.\.venv-sam\Scripts\python.exe -m py_compile src/dataset/entrenar_clasificador.py tests/test_entrenar_clasificador.py tests/test_variantes_entrenamiento.py
-.\.venv-sam\Scripts\python.exe -m src.dataset.entrenar_clasificador --help
+.\.venv-sam\Scripts\python.exe -m py_compile entrenamiento/dataset/entrenar_clasificador.py tests/test_entrenar_clasificador.py tests/test_variantes_entrenamiento.py
+.\.venv-sam\Scripts\python.exe -m entrenamiento.dataset.entrenar_clasificador --help
 ```
 
 Resultados: 10 pruebas nuevas y 8 de regresión superadas, sin skips focales;
@@ -1022,8 +1043,8 @@ imágenes mediante herramientas de IA, ni se transfirieron datos a terceros.
 antes de iniciar B (sin agentes anidados ni contención entre entrenamientos):
 
 ```powershell
-.\.venv-sam\Scripts\python.exe -u -m src.dataset.entrenar_clasificador --dataset data\depuracion_revision_humana_20261103\dataset --salida data\entrenamiento_balanceado_20261103 --equilibrar-origen --lr-head 1e-3 --epocas 12 --tamano-lote 16 --semilla 42 --cpu --sin-red
-.\.venv-sam\Scripts\python.exe -u -m src.dataset.entrenar_clasificador --dataset data\depuracion_revision_humana_20261103\dataset --salida data\entrenamiento_ajuste_parcial_20261103 --equilibrar-origen --ajustar-ultimo-bloque --lr-head 1e-3 --lr-bloque 1e-5 --epocas 12 --tamano-lote 16 --semilla 42 --cpu --sin-red
+.\.venv-sam\Scripts\python.exe -u -m entrenamiento.dataset.entrenar_clasificador --dataset data\depuracion_revision_humana_20261103\dataset --salida data\entrenamiento_balanceado_20261103 --equilibrar-origen --lr-head 1e-3 --epocas 12 --tamano-lote 16 --semilla 42 --cpu --sin-red
+.\.venv-sam\Scripts\python.exe -u -m entrenamiento.dataset.entrenar_clasificador --dataset data\depuracion_revision_humana_20261103\dataset --salida data\entrenamiento_ajuste_parcial_20261103 --equilibrar-origen --ajustar-ultimo-bloque --lr-head 1e-3 --lr-bloque 1e-5 --epocas 12 --tamano-lote 16 --semilla 42 --cpu --sin-red
 ```
 
 | Ejecución | Inicio local (+01:00) | Duración del proceso | Exit code | Salida persistente |
@@ -1160,7 +1181,7 @@ industrial.
 ## Demo de escritorio vídeo -> modelo A PyTorch -> Telegram texto (2026-11-03)
 
 **Excepción de demo aprobada explícitamente por el usuario, solo PC Windows.**
-`src/demo_video_telegram.py` usa el checkpoint PyTorch del modelo A
+`entrenamiento/demo_video_telegram.py` usa el checkpoint PyTorch del modelo A
 (`data/entrenamiento_balanceado_20261103/modelo.pth`) para una demostración
 opt-in. No cambia la decisión de producción (TFLite/LiteRT en Raspberry Pi),
 no exporta el modelo, no valida ninguna fase ni es apto para uso industrial.
@@ -1299,8 +1320,8 @@ industrial ni autorización para entrenar con anotaciones incompletas.
 Fuente vigente:
 `data/depuracion_revision_humana_20261103/dataset/manifiesto.csv`,
 con las revisiones y exclusiones humanas de su carpeta padre.
-Las fotos autorizadas proceden de `src/AZULEJOS/AZULEJOS 1` y
-`src/AZULEJOS/fotos prueba ORGANIZADAS`; los vídeos son las fuentes locales
+Las fotos autorizadas proceden de `entrenamiento/datos_originales/AZULEJOS/AZULEJOS 1` y
+`entrenamiento/datos_originales/AZULEJOS/fotos prueba ORGANIZADAS`; los vídeos son las fuentes locales
 limpias del muestreador y los tiempos autorizados en `data/eventos_video.csv`.
 No se incorporaron XML de AZULEJOS 2, propuestas, descartes ni objetos nuevos.
 
@@ -1378,8 +1399,8 @@ pesos privados ni anotaciones, ni se usaron servicios de entrenamiento externos.
 
 Artefactos nuevos de la primera etapa:
 
-- [Auditoría estructural](src/deteccion/auditar_dataset.py) y módulo
-  `src/deteccion/__init__.py`.
+- [Auditoría estructural](entrenamiento/deteccion/auditar_dataset.py) y módulo
+  `entrenamiento/deteccion/__init__.py`.
 - [Tests sintéticos](tests/test_auditar_deteccion.py).
 - [Requisitos de auditoría](requirements-deteccion-auditoria.txt):
   solo biblioteca estándar, no un lock de entrenamiento.
@@ -1399,8 +1420,8 @@ Comandos reales de la primera etapa, desde la raíz:
 python -m venv .venv-deteccion-auditoria
 .\.venv-deteccion-auditoria\Scripts\python.exe -m unittest discover -s tests -p test_auditar_deteccion.py -v
 .\.venv-deteccion-auditoria\Scripts\python.exe -m py_compile src\deteccion\auditar_dataset.py tests\test_auditar_deteccion.py
-.\.venv-deteccion-auditoria\Scripts\python.exe -m src.deteccion.auditar_dataset --salida data\deteccion_viabilidad_20261104_primera_etapa
-.\.venv-deteccion-auditoria\Scripts\python.exe -m src.deteccion.auditar_dataset --salida data\deteccion_viabilidad_20261104_primera_etapa\verificacion_final
+.\.venv-deteccion-auditoria\Scripts\python.exe -m entrenamiento.deteccion.auditar_dataset --salida data\deteccion_viabilidad_20261104_primera_etapa
+.\.venv-deteccion-auditoria\Scripts\python.exe -m entrenamiento.deteccion.auditar_dataset --salida data\deteccion_viabilidad_20261104_primera_etapa\verificacion_final
 ```
 
 Las auditorías terminaron con **exit 2 intencional: BLOQUEADO**, no un fallo
@@ -1435,7 +1456,7 @@ entrenamiento y Telegram quedan fuera de esta entrega.
 
 ### Contrato y procedencia
 
-`src/dataset/anotaciones.py` separa en JSON `version: 3`:
+`entrenamiento/dataset/anotaciones.py` separa en JSON `version: 3`:
 
 - Por objeto: `estado_evaluacion` (`evaluable` / `no_evaluable`),
   `clase` (`bueno` / `defectuoso` o **null** en no evaluable) e
@@ -1456,7 +1477,7 @@ entrenamiento y Telegram quedan fuera de esta entrega.
   Se encontraron 46 polígonos históricos con caja conservadora; se mantienen,
   sin convertirlos en RLE ni corregir sus coordenadas automáticamente.
 
-`src/dataset/preparar_revision_deteccion.py` copia únicamente las anotaciones
+`entrenamiento/dataset/preparar_revision_deteccion.py` copia únicamente las anotaciones
 y controles del snapshot vigente a una **carpeta nueva local obligatoria**.
 Guarda originales byte a byte en `historicos/anotaciones/`, SHA-256, estado
 original, orden e índices originales; cada objeto conserva `indice_original`
@@ -1480,13 +1501,13 @@ Desde `f:\iot-azulejos`, PowerShell; no instalar dependencias nuevas:
 
 ```powershell
 # Solo para crear OTRA sesión: debe ser una carpeta que aún no exista.
-.\.venv-sam\Scripts\python.exe -m src.dataset.preparar_revision_deteccion --salida data\revision_localizaciones_OTRA
+.\.venv-sam\Scripts\python.exe -m entrenamiento.dataset.preparar_revision_deteccion --salida data\revision_localizaciones_OTRA
 # Sesión de esta entrega; contornos manuales, sin cargar pesos.
-.\.venv-sam\Scripts\python.exe -m src.dataset.etiquetar_revision --sesion data\revision_localizaciones_20261104 --solo-contorno
+.\.venv-sam\Scripts\python.exe -m entrenamiento.dataset.etiquetar_revision --sesion data\revision_localizaciones_20261104 --solo-contorno
 # Alternativa con SAM local existente, sin --solo-contorno:
-.\.venv-sam\Scripts\python.exe -m src.dataset.etiquetar_revision --sesion data\revision_localizaciones_20261104
+.\.venv-sam\Scripts\python.exe -m entrenamiento.dataset.etiquetar_revision --sesion data\revision_localizaciones_20261104
 # Auditoría estructural local, no certificación visual:
-.\.venv-sam\Scripts\python.exe -m src.deteccion.auditar_anotaciones --sesion data\revision_localizaciones_20261104
+.\.venv-sam\Scripts\python.exe -m entrenamiento.deteccion.auditar_anotaciones --sesion data\revision_localizaciones_20261104
 ```
 
 1. **TAB** selecciona/cicla objetos guardados, incluidos los históricos;
@@ -1524,7 +1545,7 @@ clasificación o fondo/negativo automático.
 
 ### Auditoría y límites de validación
 
-`src/deteccion/auditar_anotaciones.py` cuenta localizaciones totales, evaluables
+`entrenamiento/deteccion/auditar_anotaciones.py` cuenta localizaciones totales, evaluables
 por clase, no evaluables, históricos pendientes, exhaustividad declarada y
 vacías confirmadas con fuente vinculada. Comprueba estructura, máscaras/cajas,
 inventario, controles de exclusión y hashes de procedencia/fuentes; no
@@ -1652,7 +1673,7 @@ de esta corrección queda pendiente de su revisión independiente.
   no habilitar el envío de imágenes.
 - Implementación inicial de alertas (2026-10-28): se aprobó industrialmente en
   esta sesión transmitir a Telegram la imagen de un defecto confirmado.
-  `src/alertas_telegram.py` proporciona envío invocable de texto y foto,
+  `raspberry/src/alertas_telegram.py` proporciona envío invocable de texto y foto,
   credenciales mediante `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`, timeout,
   reintentos limitados y deduplicación en memoria por `event_id` durante 60 s.
   Las alertas incluyen botones de pausa global de 30 minutos y reanudación;
@@ -1684,7 +1705,7 @@ de esta corrección queda pendiente de su revisión independiente.
   apagada hasta integrar y validar un modelo adecuado. El baseline exploratorio
   vigente detecta solo 4 de 11 defectos y produce 13 falsas alarmas; no es apto
   para generar avisos reales.
-  Prototipo de detector (2026-10-28): `src/detector.py` recibe fotogramas BGR,
+  Prototipo de detector (2026-10-28): `raspberry/src/detector.py` recibe fotogramas BGR,
   recorta una ROI configurable en píxeles y delega la predicción a una interfaz
   sustituible. Incluye el ciclo de cámara con liberación del recurso ante
   errores. `tests/test_detector.py` usa predictores y cámaras falsos; no hay
@@ -1803,7 +1824,7 @@ de esta corrección queda pendiente de su revisión independiente.
 
 Problema anterior: Dataset COCO ten�a rutas duplicadas y faltaban im�genes.
 
-Soluci�n: Usar videos disponibles en src/AZULEJOS/VIDEOS/ y PASO IA/.
+Soluci�n: Usar videos disponibles en entrenamiento/datos_originales/AZULEJOS/VIDEOS/ y PASO IA/.
 - 12 videos (MP4 + AVI) = 31.500+ frames potenciales
 - Extraer uniformemente: ~31 frames por video = 372 frames totales
 - Estructura COCO limpia (sin duplicaci�n de rutas)
@@ -2091,7 +2112,7 @@ DEMO a un chat privado, desactivado por defecto. No completa ninguna fase.
 
 ### Modelo DEMO
 
-- Script: `src/dataset/entrenar_clasificador_tflite.py` (Keras en `.venv`,
+- Script: `entrenamiento/dataset/entrenar_clasificador_tflite.py` (Keras en `.venv`,
   TF 2.21, Python 3.13). MobileNetV3Small ImageNet congelada + Dense(2) softmax,
   normalización dentro del modelo (entrada RGB float32 0..255, 224×224),
   12 épocas, pesos por clase, semilla 42. Exporta TFLite **float32** (sin int8),
@@ -2104,7 +2125,7 @@ DEMO a un chat privado, desactivado por defecto. No completa ninguna fase.
   Validación TFLite (umbral 0,5): matriz `[[132, 11], [0, 4]]`; 11 falsas alarmas
   de 143 buenos (7,7 %), 0 de 4 defectos omitidos, precisión de defectuoso 0,27.
   Con 4 defectos el recall no es fiable. **No apto para avisos reales.**
-- Comando: `.\.venv\Scripts\python.exe -m src.dataset.entrenar_clasificador_tflite --salida data\NUEVA_CARPETA`
+- Comando: `.\.venv\Scripts\python.exe -m entrenamiento.dataset.entrenar_clasificador_tflite --salida data\NUEVA_CARPETA`
   (no sobrescribe). Descarga pesos públicos de Keras si no están en caché; no
   sube datos. Tests: `tests/test_entrenar_clasificador_tflite.py`, 10/10.
 - Los operadores del `.tflite` son todos de versión 1 (ADD, CONV_2D,
@@ -2122,7 +2143,7 @@ DEMO a un chat privado, desactivado por defecto. No completa ninguna fase.
 - `Preprocesado.letterbox` replica `recortes.letterbox` (cv2 INTER_AREA,
   redondeo al par, relleno 114). Prueba de paridad con 5 referencias generadas
   en Python: diferencia ≤ 3 niveles, media ≤ 0,6.
-- `GestorEpisodios`: puerto de `src/eventos_defecto.py` (3/3/0,8, sin calibrar).
+- `GestorEpisodios`: puerto de `raspberry/src/eventos_defecto.py` (3/3/0,8, sin calibrar).
   Cambiar la ROI crea un gestor nuevo.
 - Fallos: modelo ausente o SHA-256 distinto, error de cámara, inferencia
   fallida o >2 s sin fotogramas se muestran como ERROR / SIN DATOS, nunca como bueno.

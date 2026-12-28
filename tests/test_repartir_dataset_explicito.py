@@ -10,8 +10,8 @@ from unittest.mock import patch
 import cv2
 import numpy as np
 
-from src.dataset.repartir_dataset_explicito import VIDEOS_TRAIN, _ruta_relativa, repartir
-from src.dataset.rutas_seguras import ruta_contenida, salida_nueva_local
+from entrenamiento.dataset.repartir_dataset_explicito import VIDEOS_TRAIN, _ruta_relativa, repartir
+from entrenamiento.dataset.rutas_seguras import ruta_contenida, salida_nueva_local
 
 VIDEOS_VALIDACION = (
     "VID_20200604_020543.mp4",

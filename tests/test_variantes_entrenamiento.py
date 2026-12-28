@@ -13,7 +13,7 @@ from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 from PIL import Image
 
-from src.dataset import entrenar_clasificador as e
+from entrenamiento.dataset import entrenar_clasificador as e
 
 
 class ModeloPequeno(nn.Module):

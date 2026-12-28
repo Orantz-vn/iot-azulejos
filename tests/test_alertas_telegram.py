@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import requests
 
-from src.alertas_telegram import (
+from raspberry.src.alertas_telegram import (
     TelegramAlerter,
     TelegramConfigurationError,
     TelegramDeliveryError,
@@ -120,7 +120,7 @@ class TelegramAlerterTests(unittest.TestCase):
         session = FakeSession([FakeResponse(503), FakeResponse()])
         alerter = self.make_alerter(session)
 
-        with patch("src.alertas_telegram.time.sleep") as sleep:
+        with patch("raspberry.src.alertas_telegram.time.sleep") as sleep:
             self.assertTrue(alerter.send_alert("defect-3", "Defecto confirmado"))
 
         self.assertEqual(len(session.calls), 2)
@@ -138,7 +138,7 @@ class TelegramAlerterTests(unittest.TestCase):
         )
         alerter = self.make_alerter(session)
 
-        with patch("src.alertas_telegram.time.sleep") as sleep:
+        with patch("raspberry.src.alertas_telegram.time.sleep") as sleep:
             self.assertTrue(alerter.send_alert("rate-limited", "Defecto confirmado"))
 
         sleep.assert_called_once_with(30.0)
@@ -173,7 +173,7 @@ class TelegramAlerterTests(unittest.TestCase):
         )
         alerter = self.make_alerter(session, max_attempts=2)
 
-        with patch("src.alertas_telegram.time.sleep"):
+        with patch("raspberry.src.alertas_telegram.time.sleep"):
             with self.assertRaises(TelegramDeliveryError) as raised:
                 alerter.send_alert("network-event", "Defecto confirmado")
 
@@ -277,7 +277,7 @@ class TelegramAlerterTests(unittest.TestCase):
             control_session=control_session,
         )
 
-        with patch("src.alertas_telegram.time.time", return_value=1_800_000_000):
+        with patch("raspberry.src.alertas_telegram.time.time", return_value=1_800_000_000):
             alerter.poll_once()
 
         self.assertEqual(alerter._paused_until, 1_800_001_800)
@@ -314,9 +314,9 @@ class TelegramAlerterTests(unittest.TestCase):
             control_session=control_session,
         )
 
-        with patch("src.alertas_telegram.time.time", return_value=1_800_000_000):
+        with patch("raspberry.src.alertas_telegram.time.time", return_value=1_800_000_000):
             alerter.poll_once()
-        with patch("src.alertas_telegram.time.time", return_value=1_800_000_100):
+        with patch("raspberry.src.alertas_telegram.time.time", return_value=1_800_000_100):
             alerter.poll_once()
 
         self.assertIsNone(alerter._paused_until)
@@ -346,7 +346,7 @@ class TelegramAlerterTests(unittest.TestCase):
                 state_path=state_path,
             )
 
-            with patch("src.alertas_telegram.time.time", return_value=1_800_000_000):
+            with patch("raspberry.src.alertas_telegram.time.time", return_value=1_800_000_000):
                 first_alerter.poll_once()
 
             restarted_control_session = FakeSession(
@@ -361,7 +361,7 @@ class TelegramAlerterTests(unittest.TestCase):
             )
             self.assertEqual(restarted_alerter._paused_until, 1_800_001_800)
 
-            with patch("src.alertas_telegram.time.time", return_value=1_800_001_800):
+            with patch("raspberry.src.alertas_telegram.time.time", return_value=1_800_001_800):
                 restarted_alerter.poll_once()
 
             self.assertIsNone(restarted_alerter._paused_until)
@@ -425,7 +425,7 @@ class TelegramAlerterTests(unittest.TestCase):
             max_attempts=1,
         )
 
-        with self.assertLogs("src.alertas_telegram", level="WARNING"):
+        with self.assertLogs("raspberry.src.alertas_telegram", level="WARNING"):
             alerter.poll_once()
         self.assertEqual(len(alerter._pending_state_notices), 1)
 
